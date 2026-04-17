@@ -1,0 +1,109 @@
+version: '3.8'
+
+services:
+  # ─── Databases ───────────────────────────────────
+  postgres-auth:
+    image: postgres:15-alpine
+    environment: { POSTGRES_DB: solvit_auth, POSTGRES_USER: postgres, POSTGRES_PASSWORD: password }
+    ports: ["5441:5432"]
+
+  postgres-users:
+    image: postgres:15-alpine
+    environment: { POSTGRES_DB: solvit_users, POSTGRES_USER: postgres, POSTGRES_PASSWORD: password }
+    ports: ["5442:5432"]
+
+  postgres-problems:
+    image: postgres:15-alpine
+    environment: { POSTGRES_DB: solvit_problems, POSTGRES_USER: postgres, POSTGRES_PASSWORD: password }
+    ports: ["5443:5432"]
+
+  postgres-payments:
+    image: postgres:15-alpine
+    environment: { POSTGRES_DB: solvit_payments, POSTGRES_USER: postgres, POSTGRES_PASSWORD: password }
+    ports: ["5444:5432"]
+
+  postgres-notifications:
+    image: postgres:15-alpine
+    environment: { POSTGRES_DB: solvit_notifications, POSTGRES_USER: postgres, POSTGRES_PASSWORD: password }
+    ports: ["5445:5432"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    command: start-dev
+    environment: { KEYCLOAK_ADMIN: admin, KEYCLOAK_ADMIN_PASSWORD: admin }
+    ports: ["8080:8080"]
+
+  # ─── Services ───────────────────────────────────
+  auth-service:
+    build: ./auth-service
+    ports: ["8081:8081"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres-auth:5432/solvit_auth
+      DB_USER: postgres
+      DB_PASS: password
+      KEYCLOAK_ISSUER: http://keycloak:8080/realms/solvit
+    depends_on: [postgres-auth, keycloak]
+
+  user-service:
+    build: ./user-service
+    ports: ["8082:8082"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres-users:5432/solvit_users
+      DB_USER: postgres
+      DB_PASS: password
+    depends_on: [postgres-users]
+
+  problem-service:
+    build: ./problem-service
+    ports: ["8083:8083"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres-problems:5432/solvit_problems
+      DB_USER: postgres
+      DB_PASS: password
+      REDIS_HOST: redis
+      USER_SERVICE_URL: http://user-service:8082
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+    depends_on: [postgres-problems, redis, user-service, notification-service]
+
+  payment-service:
+    build: ./payment-service
+    ports: ["8084:8084"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres-payments:5432/solvit_payments
+      DB_USER: postgres
+      DB_PASS: password
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-rzp_test_key}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-secret}
+      RAZORPAY_MODE: ${RAZORPAY_MODE:-mock}
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      PROBLEM_SERVICE_URL: http://problem-service:8083
+    depends_on: [postgres-payments, notification-service, problem-service]
+
+  notification-service:
+    build: ./notification-service
+    ports: ["8085:8085"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres-notifications:5432/solvit_notifications
+      DB_USER: postgres
+      DB_PASS: password
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY:-your_key}
+      FCM_SERVER_KEY: ${FCM_SERVER_KEY:-your_fcm_key}
+      MAIL_USER: ${MAIL_USER:-your@gmail.com}
+      MAIL_PASS: ${MAIL_PASS:-your_app_pass}
+    depends_on: [postgres-notifications]
+
+  api-gateway:
+    build: ./api-gateway
+    ports: ["8090:8090"]
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:8081
+      USER_SERVICE_URL: http://user-service:8082
+      PROBLEM_SERVICE_URL: http://problem-service:8083
+      PAYMENT_SERVICE_URL: http://payment-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      KEYCLOAK_ISSUER: http://keycloak:8080/realms/solvit
+    depends_on: [auth-service, user-service, problem-service, payment-service, notification-service]

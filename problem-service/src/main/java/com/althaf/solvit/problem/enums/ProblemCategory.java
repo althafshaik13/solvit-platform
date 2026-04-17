@@ -1,0 +1,5 @@
+package com.althaf.solvit.problem.enums;
+public enum ProblemCategory {
+    PLUMBING, ELECTRICAL, CARPENTRY, LEGAL, MEDICAL_ADVICE,
+    VEHICLE_BREAKDOWN, PEST_CONTROL, APPLIANCE_REPAIR, NETWORK_INTERNET, OTHER
+}

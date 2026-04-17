@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh auth *)",
+      "Bash(gh repo *)",
+      "Bash(git remote *)",
+      "Bash(git push *)",
+      "Bash(git -C /tmp/profile-readme diff README.md)",
+      "Bash(git *)"
+    ]
+  }
+}
